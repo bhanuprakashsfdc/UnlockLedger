@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Public Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --ul-canvas: #F6F7F9;
+  --ul-surface: #FFFFFF;
+  --ul-surface-alt: #F1F4F7;
+  --ul-border: #DDE2E8;
+  --ul-border-subtle: #EAEFF4;
+  --ul-accent: #0F4C81;
+  --ul-accent-hover: #0B3A63;
+}
+
+.dark {
+  --ul-canvas: #090C10;
+  --ul-surface: #0F141B;
+  --ul-surface-alt: #141B24;
+  --ul-border: #1F2937;
+  --ul-border-subtle: #18202B;
+  --ul-accent: #D99B26;
+  --ul-accent-hover: #E5AA38;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: var(--ul-canvas);
+  }
+
+  body {
+    background-color: var(--ul-canvas);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  .dark body {
+    letter-spacing: 0.01em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp hairline scrollbar for dense financial ledgers */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.52);
+}

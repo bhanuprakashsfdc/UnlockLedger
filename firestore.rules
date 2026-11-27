@@ -1,0 +1,362 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'bhanusunny7@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalNonNegativeNumber(data, field) {
+      return !(field in data) || data[field] == null || (data[field] is number && data[field] >= 0);
+    }
+
+    function isValidCountry(val) {
+      return val in ['India', 'USA'];
+    }
+
+    function isValidExchange(val) {
+      return val in ['NSE', 'BSE', 'NASDAQ', 'NYSE', 'NYSE American'];
+    }
+
+    function isValidInvestorCategory(val) {
+      return val in [
+        'Promoters',
+        'Promoter Group',
+        'Anchor Investors',
+        'Venture Capital',
+        'Private Equity',
+        'Pre-IPO Investors',
+        'FII',
+        'DII',
+        'Mutual Funds',
+        'Founders',
+        'Early Employees',
+        'Institutional Investors',
+        'Strategic Investors',
+        'PIPE Investors',
+        'SPAC Sponsors',
+        'Other Restricted Shareholders'
+      ];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidCompany(data) {
+      return data.keys().hasAll([
+        'companyName', 'ticker', 'country', 'exchange', 'ipoType', 'sector',
+        'ipoListingDate', 'currency', 'corporateActionFactor', 'corporateActionNotes',
+        'officialIrUrl', 'exchangeFilingUrl', 'dataVerifiedDate', 'visibility',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'companyName', 'ticker', 'country', 'exchange', 'ipoType', 'sector',
+        'ipoListingDate', 'ipoOfferPrice', 'currency', 'currentSharePrice',
+        'marketCap', 'totalOutstandingShares', 'publicFloatShares', 'avgDailyVolume',
+        'corporateActionFactor', 'corporateActionNotes', 'officialIrUrl',
+        'exchangeFilingUrl', 'dataVerifiedDate', 'visibility',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+      data.ticker is string && data.ticker.size() >= 1 && data.ticker.size() <= 20 && data.ticker.matches('^[A-Z0-9.\\-]{1,20}$') &&
+      isValidCountry(data.country) &&
+      isValidExchange(data.exchange) &&
+      data.ipoType in ['Mainboard', 'SME', 'Traditional IPO', 'SPAC', 'Direct Listing', 'Not Disclosed'] &&
+      data.sector is string && data.sector.size() <= 80 &&
+      data.ipoListingDate is string && data.ipoListingDate.size() <= 20 &&
+      isOptionalNonNegativeNumber(data, 'ipoOfferPrice') &&
+      data.currency in ['INR', 'USD'] &&
+      isOptionalNonNegativeNumber(data, 'currentSharePrice') &&
+      isOptionalNonNegativeNumber(data, 'marketCap') &&
+      isOptionalNonNegativeNumber(data, 'totalOutstandingShares') &&
+      isOptionalNonNegativeNumber(data, 'publicFloatShares') &&
+      isOptionalNonNegativeNumber(data, 'avgDailyVolume') &&
+      data.corporateActionFactor is number && data.corporateActionFactor > 0 && data.corporateActionFactor <= 1000 &&
+      data.corporateActionNotes is string && data.corporateActionNotes.size() <= 300 &&
+      data.officialIrUrl is string && data.officialIrUrl.size() <= 500 &&
+      data.exchangeFilingUrl is string && data.exchangeFilingUrl.size() <= 500 &&
+      data.dataVerifiedDate is string && data.dataVerifiedDate.size() <= 20 &&
+      data.visibility in ['public', 'private'] &&
+      data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLockinEvent(data) {
+      return data.keys().hasAll([
+        'companyId', 'companyName', 'ticker', 'country', 'exchange',
+        'ipoListingDate', 'lockinExpiryDate', 'originalExpiryDate',
+        'isAmended', 'amendmentNote', 'lockinDurationLabel',
+        'investorCategory', 'investorName', 'excludesAlreadyTradable',
+        'overlapExclusionNote', 'sourceDocument', 'sourceUrl',
+        'documentDate', 'disclosureExcerpt', 'verificationStatus',
+        'dataVerifiedDate', 'historicalBehaviorNote', 'visibility',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'companyId', 'companyName', 'ticker', 'country', 'exchange',
+        'ipoListingDate', 'lockinExpiryDate', 'originalExpiryDate',
+        'isAmended', 'amendmentNote', 'lockinDurationLabel',
+        'investorCategory', 'investorName', 'sharesLocked', 'sharesUnlocking',
+        'pctOutstandingDisclosed', 'pctFreeFloatDisclosed',
+        'excludesAlreadyTradable', 'overlapExclusionNote', 'sourceDocument',
+        'sourceUrl', 'documentDate', 'disclosureExcerpt', 'verificationStatus',
+        'dataVerifiedDate', 'historicalBehaviorNote',
+        'priceBefore30d', 'priceOnExpiry', 'priceAfter7d', 'priceAfter30d',
+        'volumeBeforeAvg', 'volumeAfterAvg',
+        'visibility', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.companyId) &&
+      data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+      data.ticker is string && data.ticker.size() >= 1 && data.ticker.size() <= 20 &&
+      isValidCountry(data.country) &&
+      isValidExchange(data.exchange) &&
+      data.ipoListingDate is string && data.ipoListingDate.size() <= 20 &&
+      data.lockinExpiryDate is string && data.lockinExpiryDate.size() <= 20 &&
+      data.originalExpiryDate is string && data.originalExpiryDate.size() <= 20 &&
+      data.isAmended is bool &&
+      data.amendmentNote is string && data.amendmentNote.size() <= 400 &&
+      data.lockinDurationLabel is string && data.lockinDurationLabel.size() <= 80 &&
+      isValidInvestorCategory(data.investorCategory) &&
+      data.investorName is string && data.investorName.size() <= 200 &&
+      isOptionalNonNegativeNumber(data, 'sharesLocked') &&
+      isOptionalNonNegativeNumber(data, 'sharesUnlocking') &&
+      isOptionalNonNegativeNumber(data, 'pctOutstandingDisclosed') &&
+      isOptionalNonNegativeNumber(data, 'pctFreeFloatDisclosed') &&
+      data.excludesAlreadyTradable is bool &&
+      data.overlapExclusionNote is string && data.overlapExclusionNote.size() <= 300 &&
+      data.sourceDocument is string && data.sourceDocument.size() <= 160 &&
+      data.sourceUrl is string && data.sourceUrl.size() <= 500 &&
+      data.documentDate is string && data.documentDate.size() <= 20 &&
+      data.disclosureExcerpt is string && data.disclosureExcerpt.size() <= 1000 &&
+      data.verificationStatus in ['Verified', 'Pending Verification', 'Amended', 'Not Disclosed'] &&
+      data.dataVerifiedDate is string && data.dataVerifiedDate.size() <= 20 &&
+      data.historicalBehaviorNote is string && data.historicalBehaviorNote.size() <= 300 &&
+      isOptionalNonNegativeNumber(data, 'priceBefore30d') &&
+      isOptionalNonNegativeNumber(data, 'priceOnExpiry') &&
+      isOptionalNonNegativeNumber(data, 'priceAfter7d') &&
+      isOptionalNonNegativeNumber(data, 'priceAfter30d') &&
+      isOptionalNonNegativeNumber(data, 'volumeBeforeAvg') &&
+      isOptionalNonNegativeNumber(data, 'volumeAfterAvg') &&
+      data.visibility in ['public', 'private'] &&
+      data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'theme', 'defaultCountry', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'theme', 'defaultCountry', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == userId && data.uid == request.auth.uid && data.uid.size() <= 128 &&
+      data.displayName is string && data.displayName.size() <= 100 &&
+      data.email is string && data.email.size() <= 160 &&
+      data.theme in ['light', 'dark'] &&
+      data.defaultCountry in ['Both', 'India', 'USA'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'label', 'alertType', 'companyId', 'ticker', 'investorFilter',
+        'countryFilter', 'leadDays', 'notifyOnAmendment', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'label', 'alertType', 'companyId', 'ticker', 'investorFilter',
+        'countryFilter', 'pctThreshold', 'valueThresholdUsd', 'leadDays',
+        'notifyOnAmendment', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.userId is string && data.userId == userId && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+      data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+      data.alertType in ['company', 'investor', 'pct_threshold', 'value_threshold', 'high_risk', 'filing_amendment'] &&
+      data.companyId is string && data.companyId.size() <= 128 &&
+      data.ticker is string && data.ticker.size() <= 20 &&
+      data.investorFilter is string && data.investorFilter.size() <= 160 &&
+      data.countryFilter in ['Both', 'India', 'USA'] &&
+      isOptionalNonNegativeNumber(data, 'pctThreshold') &&
+      isOptionalNonNegativeNumber(data, 'valueThresholdUsd') &&
+      data.leadDays is list && data.leadDays.size() >= 1 && data.leadDays.size() <= 6 &&
+      data.leadDays[0] is int &&
+      data.notifyOnAmendment is bool &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminId} {
+      allow read: if isVerifiedOwner(adminId);
+      allow write: if false;
+    }
+
+    match /companies/{companyId} {
+      allow get: if isValidId(companyId) && (
+        existing().visibility == 'public' ||
+        (isVerifiedUser() && existing().createdBy == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().visibility == 'public' ||
+        (isVerifiedUser() && existing().createdBy == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(companyId) &&
+        isValidCompany(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(companyId) &&
+        isValidCompany(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().createdBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'companyName', 'ticker', 'exchange', 'ipoType', 'sector',
+              'ipoListingDate', 'ipoOfferPrice', 'currentSharePrice', 'marketCap',
+              'totalOutstandingShares', 'publicFloatShares', 'avgDailyVolume',
+              'corporateActionFactor', 'corporateActionNotes', 'officialIrUrl',
+              'exchangeFilingUrl', 'dataVerifiedDate', 'visibility', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(companyId) && (
+          existing().createdBy == request.auth.uid || isAdmin()
+        );
+    }
+
+    match /lockin_events/{eventId} {
+      allow get: if isValidId(eventId) && (
+        existing().visibility == 'public' ||
+        (isVerifiedUser() && existing().createdBy == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().visibility == 'public' ||
+        (isVerifiedUser() && existing().createdBy == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(eventId) &&
+        isValidLockinEvent(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/companies/$(incoming().companyId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(eventId) &&
+        isValidLockinEvent(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().companyId == existing().companyId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().createdBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lockinExpiryDate', 'originalExpiryDate', 'isAmended', 'amendmentNote',
+              'lockinDurationLabel', 'investorCategory', 'investorName',
+              'sharesLocked', 'sharesUnlocking', 'pctOutstandingDisclosed',
+              'pctFreeFloatDisclosed', 'excludesAlreadyTradable', 'overlapExclusionNote',
+              'sourceDocument', 'sourceUrl', 'documentDate', 'disclosureExcerpt',
+              'verificationStatus', 'dataVerifiedDate', 'historicalBehaviorNote',
+              'priceBefore30d', 'priceOnExpiry', 'priceAfter7d', 'priceAfter30d',
+              'volumeBeforeAvg', 'volumeAfterAvg', 'visibility', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(eventId) && (
+          existing().createdBy == request.auth.uid || isAdmin()
+        );
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'theme', 'defaultCountry', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /alerts/{alertId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(alertId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(alertId) &&
+          isValidAlert(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(alertId) &&
+          isValidAlert(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'label', 'alertType', 'companyId', 'ticker', 'investorFilter',
+            'countryFilter', 'pctThreshold', 'valueThresholdUsd', 'leadDays',
+            'notifyOnAmendment', 'active', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(alertId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "UnlockLedger — India & US Investor Lock-in Expiry Tracker",
+  "description": "Institutional equity research platform tracking Indian (NSE/BSE) and US (NYSE/NASDAQ) IPO, pre-IPO, promoter, anchor, and VC/PE investor lock-in expiry dates, unlock risk scoring, and official SEBI/SEC filings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

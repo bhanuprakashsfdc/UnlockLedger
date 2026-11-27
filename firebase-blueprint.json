@@ -1,0 +1,434 @@
+{
+  "entities": {
+    "Company": {
+      "title": "Company",
+      "description": "Publicly listed Indian or US company tracked for IPO and pre-IPO shareholder lock-in expiries.",
+      "type": "object",
+      "properties": {
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "ticker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9.\\-]{1,20}$"
+        },
+        "country": {
+          "type": "string",
+          "enum": ["India", "USA"]
+        },
+        "exchange": {
+          "type": "string",
+          "enum": ["NSE", "BSE", "NASDAQ", "NYSE", "NYSE American"]
+        },
+        "ipoType": {
+          "type": "string",
+          "enum": ["Mainboard", "SME", "Traditional IPO", "SPAC", "Direct Listing", "Not Disclosed"]
+        },
+        "sector": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "ipoListingDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "ipoOfferPrice": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR", "USD"]
+        },
+        "currentSharePrice": {
+          "type": "number"
+        },
+        "marketCap": {
+          "type": "number"
+        },
+        "totalOutstandingShares": {
+          "type": "number"
+        },
+        "publicFloatShares": {
+          "type": "number"
+        },
+        "avgDailyVolume": {
+          "type": "number"
+        },
+        "corporateActionFactor": {
+          "type": "number"
+        },
+        "corporateActionNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "officialIrUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "exchangeFilingUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dataVerifiedDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "companyName",
+        "ticker",
+        "country",
+        "exchange",
+        "ipoType",
+        "sector",
+        "ipoListingDate",
+        "currency",
+        "corporateActionFactor",
+        "corporateActionNotes",
+        "officialIrUrl",
+        "exchangeFilingUrl",
+        "dataVerifiedDate",
+        "visibility",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LockinEvent": {
+      "title": "LockinEvent",
+      "description": "Individual regulatory lock-in expiry tranche for a specific investor category and company.",
+      "type": "object",
+      "properties": {
+        "companyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "ticker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "country": {
+          "type": "string",
+          "enum": ["India", "USA"]
+        },
+        "exchange": {
+          "type": "string",
+          "enum": ["NSE", "BSE", "NASDAQ", "NYSE", "NYSE American"]
+        },
+        "ipoListingDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "lockinExpiryDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "originalExpiryDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "isAmended": {
+          "type": "boolean"
+        },
+        "amendmentNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "lockinDurationLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "investorCategory": {
+          "type": "string",
+          "enum": [
+            "Promoters",
+            "Promoter Group",
+            "Anchor Investors",
+            "Venture Capital",
+            "Private Equity",
+            "Pre-IPO Investors",
+            "FII",
+            "DII",
+            "Mutual Funds",
+            "Founders",
+            "Early Employees",
+            "Institutional Investors",
+            "Strategic Investors",
+            "PIPE Investors",
+            "SPAC Sponsors",
+            "Other Restricted Shareholders"
+          ]
+        },
+        "investorName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "sharesLocked": {
+          "type": "number"
+        },
+        "sharesUnlocking": {
+          "type": "number"
+        },
+        "pctOutstandingDisclosed": {
+          "type": "number"
+        },
+        "pctFreeFloatDisclosed": {
+          "type": "number"
+        },
+        "excludesAlreadyTradable": {
+          "type": "boolean"
+        },
+        "overlapExclusionNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "sourceDocument": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "documentDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "disclosureExcerpt": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["Verified", "Pending Verification", "Amended", "Not Disclosed"]
+        },
+        "dataVerifiedDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "historicalBehaviorNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "priceBefore30d": {
+          "type": "number"
+        },
+        "priceOnExpiry": {
+          "type": "number"
+        },
+        "priceAfter7d": {
+          "type": "number"
+        },
+        "priceAfter30d": {
+          "type": "number"
+        },
+        "volumeBeforeAvg": {
+          "type": "number"
+        },
+        "volumeAfterAvg": {
+          "type": "number"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "companyId",
+        "companyName",
+        "ticker",
+        "country",
+        "exchange",
+        "ipoListingDate",
+        "lockinExpiryDate",
+        "originalExpiryDate",
+        "isAmended",
+        "amendmentNote",
+        "lockinDurationLabel",
+        "investorCategory",
+        "investorName",
+        "excludesAlreadyTradable",
+        "overlapExclusionNote",
+        "sourceDocument",
+        "sourceUrl",
+        "documentDate",
+        "disclosureExcerpt",
+        "verificationStatus",
+        "dataVerifiedDate",
+        "historicalBehaviorNote",
+        "visibility",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and dashboard preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "defaultCountry": {
+          "type": "string",
+          "enum": ["Both", "India", "USA"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "theme", "defaultCountry", "createdAt", "updatedAt"]
+    },
+    "UserAlert": {
+      "title": "UserAlert",
+      "description": "User-configured lock-in expiry alert rule.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "alertType": {
+          "type": "string",
+          "enum": ["company", "investor", "pct_threshold", "value_threshold", "high_risk", "filing_amendment"]
+        },
+        "companyId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ticker": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "investorFilter": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "countryFilter": {
+          "type": "string",
+          "enum": ["Both", "India", "USA"]
+        },
+        "pctThreshold": {
+          "type": "number"
+        },
+        "valueThresholdUsd": {
+          "type": "number"
+        },
+        "leadDays": {
+          "type": "array"
+        },
+        "notifyOnAmendment": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "label",
+        "alertType",
+        "companyId",
+        "ticker",
+        "investorFilter",
+        "countryFilter",
+        "leadDays",
+        "notifyOnAmendment",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Listed Indian and US companies tracked in UnlockLedger."
+    },
+    "/lockin_events/{eventId}": {
+      "schema": { "$ref": "#/entities/LockinEvent" },
+      "description": "Regulatory investor lock-in expiry tranches linked to companies."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile and display preferences."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/UserAlert" },
+      "description": "User-owned lock-in expiry alert rules."
+    }
+  }
+}

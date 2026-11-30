@@ -6,6 +6,7 @@ import {
   Calendar,
   Download,
   FileText,
+  Gauge,
   LogIn,
   LogOut,
   Menu,
@@ -15,6 +16,8 @@ import {
   Search,
   Sun,
   Table2,
+  Target,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { AlertsView } from './components/AlertsView';
@@ -22,7 +25,10 @@ import { CompanyDetailView } from './components/CompanyDetailView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ExpiryCalendar } from './components/ExpiryCalendar';
 import { FilingsCoverageView } from './components/FilingsCoverageView';
+import { GlobalMarketMoodView } from './components/GlobalMarketMoodView';
+import { High52wScannerView } from './components/High52wScannerView';
 import { HistoricalDatabaseView } from './components/HistoricalDatabaseView';
+import { IntradayMoversView } from './components/IntradayMoversView';
 import { KpiStrip } from './components/KpiStrip';
 import { LockinTable } from './components/LockinTable';
 import { ManualEntryModal, ModalMode } from './components/ManualEntryModal';
@@ -135,6 +141,9 @@ function WorkspaceShell() {
 
   const navItems: { id: Exclude<NavView, 'company'>; label: string; icon: React.ReactNode; meta?: string }[] = [
     { id: 'dashboard', label: 'Lock-in Tracker', icon: <Table2 className="w-4 h-4 shrink-0" /> },
+    { id: 'mood', label: 'Market Mood', icon: <Gauge className="w-4 h-4 shrink-0" /> },
+    { id: 'intraday', label: 'Intraday Movers', icon: <TrendingUp className="w-4 h-4 shrink-0" /> },
+    { id: 'high52w', label: '52W High Scanner', icon: <Target className="w-4 h-4 shrink-0" /> },
     { id: 'calendar', label: 'Expiry Calendar', icon: <Calendar className="w-4 h-4 shrink-0" /> },
     { id: 'pressure', label: 'Selling Pressure', icon: <Activity className="w-4 h-4 shrink-0" /> },
     { id: 'historical', label: 'Historical Archive', icon: <Archive className="w-4 h-4 shrink-0" /> },
@@ -495,6 +504,12 @@ function WorkspaceShell() {
               />
             </>
           )}
+
+          {activeView === 'mood' && <GlobalMarketMoodView />}
+
+          {activeView === 'intraday' && <IntradayMoversView />}
+
+          {activeView === 'high52w' && <High52wScannerView />}
 
           {activeView === 'calendar' && (
             <ExpiryCalendar

@@ -139,3 +139,296 @@ export async function scanFinancialWebsiteUrl(
     groundingSources: data.groundingSources || [],
   };
 }
+
+export interface IndexBenchmark {
+  symbol: string;
+  name: string;
+  market: 'India' | 'USA';
+  price: number;
+  changePct: number;
+  changeAbs: number;
+  high: number | null;
+  low: number | null;
+  ema20: number | null;
+  ema50: number | null;
+  rsi: number | null;
+  trendBias:
+    | 'Bullish Breakout Regime'
+    | 'Cautious Recovery / Selective Longs'
+    | 'Bearish Breakdown Regime'
+    | 'Rangebound / Rotational';
+}
+
+export interface IntradayMoverRow {
+  rank: number;
+  market: 'India' | 'USA';
+  exchange: string;
+  ticker: string;
+  companyName: string;
+  currency: 'INR' | 'USD';
+  cmp: number;
+  changePct: number;
+  volume: number;
+  avgVolume20d: number | null;
+  rvol: number | null;
+  vwap: number | null;
+  dayHigh: number | null;
+  dayLow: number | null;
+  open: number | null;
+  high52w: number | null;
+  marketCap: number | null;
+  sector: string;
+  industry: string;
+  rsi: number | null;
+  primaryCatalyst: string;
+  intradayTradeBias: string;
+  side: 'winner' | 'loser';
+}
+
+export interface MarketMoversSection {
+  market: 'India' | 'USA';
+  currency: 'INR' | 'USD';
+  benchmarkSummary: string;
+  winners: IntradayMoverRow[];
+  losers: IntradayMoverRow[];
+  totalScanned: number;
+}
+
+export interface IntradayScanResponse {
+  fetchedAt: string;
+  serverDate: string;
+  market: 'Both' | Country;
+  filtersApplied: {
+    minVolume: number;
+    minPriceIndia: number;
+    minPriceUs: number;
+    exchange: string;
+  };
+  benchmarks: IndexBenchmark[];
+  indexTrendBullets: string[];
+  sections: MarketMoversSection[];
+  riskManagementNote: string;
+  markdownReport: string;
+}
+
+export interface Near52wHighRow {
+  rank: number;
+  market: 'India' | 'USA';
+  exchange: string;
+  ticker: string;
+  companyName: string;
+  currency: 'INR' | 'USD';
+  cmp: number;
+  changePct: number;
+  high52w: number;
+  distanceBelow52wHighPct: number;
+  volume: number;
+  rvol: number | null;
+  vwap: number | null;
+  dayHigh: number | null;
+  dayLow: number | null;
+  atr: number | null;
+  rsi: number | null;
+  marketCap: number | null;
+  sector: string;
+  relativeStrengthVsIndex: number | null;
+  convictionScore: number;
+  volumePriceActionNote: string;
+  breakoutTriggerLevel: number;
+  breakoutTriggerNote: string;
+  stopLossLow: number;
+  stopLossHigh: number;
+  stopLossNote: string;
+}
+
+export interface Market52wSection {
+  market: 'India' | 'USA';
+  currency: 'INR' | 'USD';
+  benchmarkSummary: string;
+  candidates: Near52wHighRow[];
+  totalScanned: number;
+}
+
+export interface High52wScanResponse {
+  fetchedAt: string;
+  serverDate: string;
+  market: 'Both' | Country;
+  filtersApplied: {
+    minVolume: number;
+    minPriceIndia: number;
+    minPriceUs: number;
+    maxDistancePct: number;
+    capFilter: 'large_mid' | 'large_only';
+  };
+  benchmarks: IndexBenchmark[];
+  indexTrendBullets: string[];
+  sections: Market52wSection[];
+  riskManagementNote: string;
+  markdownReport: string;
+}
+
+export async function fetchIntradayMovers(params: {
+  market: 'Both' | Country;
+  minVolume: number;
+  minPriceIndia: number;
+  minPriceUs: number;
+  exchange?: string;
+  force?: boolean;
+}): Promise<IntradayScanResponse> {
+  const resp = await fetch('/api/live/intraday-movers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json()) as Partial<IntradayScanResponse> & { error?: string };
+  if (!resp.ok) {
+    throw new Error(data.error || `Intraday movers scan failed (${resp.status}).`);
+  }
+  return data as IntradayScanResponse;
+}
+
+export async function fetchNear52wHigh(params: {
+  market: 'Both' | Country;
+  minVolume: number;
+  minPriceIndia: number;
+  minPriceUs: number;
+  maxDistancePct: number;
+  capFilter: 'large_mid' | 'large_only';
+  force?: boolean;
+}): Promise<High52wScanResponse> {
+  const resp = await fetch('/api/live/near-52w-high', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = (await resp.json()) as Partial<High52wScanResponse> & { error?: string };
+  if (!resp.ok) {
+    throw new Error(data.error || `52-week high scan failed (${resp.status}).`);
+  }
+  return data as High52wScanResponse;
+}
+
+export type AssetMoodId = 'us' | 'india' | 'gold' | 'silver' | 'crypto';
+
+export type SentimentLabel =
+  | 'Extreme Fear'
+  | 'Fear'
+  | 'Neutral'
+  | 'Greed'
+  | 'Extreme Greed';
+
+export interface MoodIndicatorItem {
+  label: string;
+  value: string;
+  signal: 'positive' | 'negative' | 'neutral';
+}
+
+export interface MoodNewsItem {
+  title: string;
+  source: string;
+  url: string;
+  publishedAt: string;
+}
+
+export interface AssetSupportResistance {
+  support1: string;
+  support2: string;
+  resistance1: string;
+  resistance2: string;
+  note: string;
+}
+
+export interface AssetMoodData {
+  id: AssetMoodId;
+  name: string;
+  shortName: string;
+  benchmarkSymbol: string;
+  benchmarkLabel: string;
+  score: number;
+  label: SentimentLabel;
+  interpretation: string;
+  scoreType: 'Official Index' | 'Calculated Estimate';
+  sourceName: string;
+  sourceUrl: string;
+  methodology: string;
+  freshness: 'Live' | 'Stale';
+  lastUpdated: string;
+  price: number | null;
+  priceFormatted: string;
+  currency: 'USD' | 'INR' | 'PTS';
+  change1dPct: number | null;
+  change1wPct: number | null;
+  change1mPct: number | null;
+  scoreChange1d: number | null;
+  scoreChange7d: number | null;
+  scoreChange30d: number | null;
+  trendDirection: 'improving' | 'weakening' | 'flat';
+  indicators: MoodIndicatorItem[];
+  positiveFactors: string[];
+  negativeFactors: string[];
+  supportResistance: AssetSupportResistance;
+  news: MoodNewsItem[];
+  upcomingEvents: string[];
+  shortTermOutlook: string;
+}
+
+export interface HistoricalMoodPoint {
+  date: string;
+  global: number | null;
+  us: number | null;
+  india: number | null;
+  gold: number | null;
+  silver: number | null;
+  crypto: number | null;
+}
+
+export interface OpportunitySignal {
+  id: string;
+  category:
+    | 'Extreme Fear → Neutral'
+    | 'Fear → Greed'
+    | 'Improving Market Breadth'
+    | 'Extreme Volatility'
+    | 'Contrarian Watch';
+  assetId: AssetMoodId;
+  assetName: string;
+  currentScore: number;
+  currentLabel: SentimentLabel;
+  headline: string;
+  evidence: string;
+  sourceUrl: string;
+}
+
+export interface GlobalMarketMoodResponse {
+  fetchedAt: string;
+  serverDate: string;
+  freshness: 'Live' | 'Partial Stale';
+  global: {
+    score: number;
+    label: SentimentLabel;
+    interpretation: string;
+    scoreChange7d: number | null;
+    fearCount: number;
+    neutralCount: number;
+    greedCount: number;
+    bestAsset: { id: AssetMoodId; name: string; score: number; label: SentimentLabel };
+    mostFearfulAsset: { id: AssetMoodId; name: string; score: number; label: SentimentLabel };
+    summaryHeadline: string;
+  };
+  assets: AssetMoodData[];
+  history: HistoricalMoodPoint[];
+  opportunities: OpportunitySignal[];
+  opportunityDisclaimer: string;
+}
+
+export async function fetchGlobalMarketMood(force = false): Promise<GlobalMarketMoodResponse> {
+  const url = force ? '/api/live/market-mood?force=true' : '/api/live/market-mood';
+  const resp = await fetch(url);
+  const data = (await resp.json()) as Partial<GlobalMarketMoodResponse> & { error?: string };
+  if (!resp.ok) {
+    throw new Error(data.error || `Global Market Mood request failed (${resp.status}).`);
+  }
+  return data as GlobalMarketMoodResponse;
+}
+
+

@@ -16,6 +16,12 @@ import {
   scrapeStockAnalysisUsLockups,
   scrapeZerodhaIndiaIpos,
 } from './server/scrapers.ts';
+import {
+  type ScanMarket,
+  scanIntradayMovers,
+  scanNear52wHigh,
+} from './server/intradayScanner.ts';
+import { fetchGlobalMarketMood } from './server/marketMoodService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -70,9 +76,11 @@ interface CacheEntry<T> {
 
 const quoteCache = new Map<string, CacheEntry<LiveQuoteResult>>();
 const discoverCache = new Map<string, CacheEntry<unknown>>();
+const intradayCache = new Map<string, CacheEntry<unknown>>();
 
 const QUOTE_TTL_MS = 5 * 60 * 1000;
 const DISCOVER_TTL_MS = 10 * 60 * 1000;
+const INTRADAY_TTL_MS = 2 * 60 * 1000;
 
 function toYahooSymbol(ticker: string, country: 'India' | 'USA', exchange: string): string {
   const clean = ticker.trim().toUpperCase();
@@ -960,6 +968,145 @@ async function createApp() {
         msg.includes('not permitted') ||
         msg.includes('restricted network');
       res.status(isClientInputErr ? 400 : 502).json({ error: msg });
+    }
+  });
+
+  // 4. Institutional Intraday Top 10 Winners & Top 10 Losers (India NSE/BSE + US NYSE/NASDAQ)
+  app.post('/api/live/intraday-movers', async (req: Request, res: Response) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const marketRaw = String(body.market || 'Both');
+      const market: ScanMarket =
+        marketRaw === 'India' || marketRaw === 'USA' ? marketRaw : 'Both';
+      const minVolumeRaw = Number(body.minVolume);
+      const minVolume =
+        Number.isFinite(minVolumeRaw) && minVolumeRaw >= 0 && minVolumeRaw <= 500_000_000
+          ? Math.round(minVolumeRaw)
+          : 500_000;
+      const minPriceIndiaRaw = Number(body.minPriceIndia);
+      const minPriceIndia =
+        Number.isFinite(minPriceIndiaRaw) && minPriceIndiaRaw >= 0 && minPriceIndiaRaw <= 200_000
+          ? minPriceIndiaRaw
+          : 100;
+      const minPriceUsRaw = Number(body.minPriceUs);
+      const minPriceUs =
+        Number.isFinite(minPriceUsRaw) && minPriceUsRaw >= 0 && minPriceUsRaw <= 50_000
+          ? minPriceUsRaw
+          : 10;
+      const exchRaw = String(body.exchange || 'All');
+      const exchange = ['All', 'NSE', 'BSE', 'NYSE', 'NASDAQ'].includes(exchRaw)
+        ? exchRaw
+        : 'All';
+      const force = Boolean(body.force);
+
+      const cacheKey = `movers:${market}:${minVolume}:${minPriceIndia}:${minPriceUs}:${exchange}`;
+      const cached = intradayCache.get(cacheKey);
+      if (!force && cached && cached.expiresAt > Date.now()) {
+        res.json(cached.data);
+        return;
+      }
+
+      const data = await scanIntradayMovers({
+        market,
+        minVolume,
+        minPriceIndia,
+        minPriceUs,
+        exchange,
+      });
+
+      intradayCache.set(cacheKey, {
+        expiresAt: Date.now() + INTRADAY_TTL_MS,
+        data,
+      });
+      res.json(data);
+    } catch (err) {
+      console.error('/api/live/intraday-movers error:', err);
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Unable to scan live intraday movers.',
+      });
+    }
+  });
+
+  // 5. Institutional 52-Week High Proximity Scanner (0%–10% Below 52W High — India + US)
+  app.post('/api/live/near-52w-high', async (req: Request, res: Response) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const marketRaw = String(body.market || 'Both');
+      const market: ScanMarket =
+        marketRaw === 'India' || marketRaw === 'USA' ? marketRaw : 'Both';
+      const minVolumeRaw = Number(body.minVolume);
+      const minVolume =
+        Number.isFinite(minVolumeRaw) && minVolumeRaw >= 0 && minVolumeRaw <= 500_000_000
+          ? Math.round(minVolumeRaw)
+          : 500_000;
+      const minPriceIndiaRaw = Number(body.minPriceIndia);
+      const minPriceIndia =
+        Number.isFinite(minPriceIndiaRaw) && minPriceIndiaRaw >= 0 && minPriceIndiaRaw <= 200_000
+          ? minPriceIndiaRaw
+          : 100;
+      const minPriceUsRaw = Number(body.minPriceUs);
+      const minPriceUs =
+        Number.isFinite(minPriceUsRaw) && minPriceUsRaw >= 0 && minPriceUsRaw <= 50_000
+          ? minPriceUsRaw
+          : 10;
+      const maxDistRaw = Number(body.maxDistancePct);
+      const maxDistancePct =
+        Number.isFinite(maxDistRaw) && maxDistRaw >= 1 && maxDistRaw <= 25 ? maxDistRaw : 10;
+      const capFilter =
+        String(body.capFilter || 'large_mid') === 'large_only' ? 'large_only' : 'large_mid';
+      const force = Boolean(body.force);
+
+      const cacheKey = `52w:${market}:${minVolume}:${minPriceIndia}:${minPriceUs}:${maxDistancePct}:${capFilter}`;
+      const cached = intradayCache.get(cacheKey);
+      if (!force && cached && cached.expiresAt > Date.now()) {
+        res.json(cached.data);
+        return;
+      }
+
+      const data = await scanNear52wHigh({
+        market,
+        minVolume,
+        minPriceIndia,
+        minPriceUs,
+        maxDistancePct,
+        capFilter,
+      });
+
+      intradayCache.set(cacheKey, {
+        expiresAt: Date.now() + INTRADAY_TTL_MS,
+        data,
+      });
+      res.json(data);
+    } catch (err) {
+      console.error('/api/live/near-52w-high error:', err);
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Unable to scan 52-week high candidates.',
+      });
+    }
+  });
+
+  // 6. Global Market Mood Dashboard (US, India, Gold, Silver, Crypto Live Sentiment Gauges + 1Y History)
+  app.get('/api/live/market-mood', async (req: Request, res: Response) => {
+    try {
+      const force = req.query.force === 'true' || req.query.force === '1';
+      const cacheKey = 'global_market_mood_v1';
+      const cached = intradayCache.get(cacheKey);
+      if (!force && cached && cached.expiresAt > Date.now()) {
+        res.json(cached.data);
+        return;
+      }
+
+      const data = await fetchGlobalMarketMood();
+      intradayCache.set(cacheKey, {
+        expiresAt: Date.now() + INTRADAY_TTL_MS,
+        data,
+      });
+      res.json(data);
+    } catch (err) {
+      console.error('/api/live/market-mood error:', err);
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Unable to load live Global Market Mood data.',
+      });
     }
   });
 

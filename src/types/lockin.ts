@@ -191,6 +191,9 @@ export interface FilterState {
 
 export type NavView =
   | 'dashboard'
+  | 'mood'
+  | 'intraday'
+  | 'high52w'
   | 'calendar'
   | 'pressure'
   | 'historical'

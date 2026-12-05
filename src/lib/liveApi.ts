@@ -53,6 +53,38 @@ export interface CustomWebsiteScanResponse {
   groundingSources: GroundingSource[];
 }
 
+async function parseJsonResponse<T>(resp: Response, fallbackMessage: string): Promise<T> {
+  const rawText = await resp.text();
+  let parsed: (T & { error?: string }) | null = null;
+  if (rawText) {
+    try {
+      parsed = JSON.parse(rawText) as T & { error?: string };
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!resp.ok) {
+    if (parsed?.error) {
+      throw new Error(parsed.error);
+    }
+    if (resp.status === 404) {
+      throw new Error(
+        `API endpoint not found (404). Redeploy with vercel.json and api/index.js enabled for /api/* routes.`
+      );
+    }
+    throw new Error(`${fallbackMessage} (HTTP ${resp.status}).`);
+  }
+
+  if (!parsed) {
+    throw new Error(
+      `API returned a non-JSON response (HTTP ${resp.status}). Verify that /api/* routes are served by the backend.`
+    );
+  }
+
+  return parsed;
+}
+
 export async function fetchLiveQuotes(
   symbols: Array<{
     id: string;
@@ -69,14 +101,10 @@ export async function fetchLiveQuotes(
     body: JSON.stringify({ symbols, force }),
   });
 
-  const data = (await resp.json()) as {
+  const data = await parseJsonResponse<{
     fetchedAt?: string;
     quotes?: LiveQuoteResult[];
-    error?: string;
-  };
-  if (!resp.ok) {
-    throw new Error(data.error || `Live quotes request failed (${resp.status}).`);
-  }
+  }>(resp, 'Live quotes request failed');
   return {
     fetchedAt: data.fetchedAt || new Date().toISOString(),
     quotes: data.quotes || [],
@@ -98,10 +126,7 @@ export async function fetchLiveLockinDiscovery(params: {
     }),
   });
 
-  const data = (await resp.json()) as Partial<LiveDiscoverResponse> & { error?: string };
-  if (!resp.ok) {
-    throw new Error(data.error || `Website scan failed (${resp.status}).`);
-  }
+  const data = await parseJsonResponse<Partial<LiveDiscoverResponse>>(resp, 'Website scan failed');
   return {
     fetchedAt: data.fetchedAt || new Date().toISOString(),
     serverDate: data.serverDate || new Date().toISOString().slice(0, 10),
@@ -123,10 +148,10 @@ export async function scanFinancialWebsiteUrl(
     body: JSON.stringify({ url }),
   });
 
-  const data = (await resp.json()) as Partial<CustomWebsiteScanResponse> & { error?: string };
-  if (!resp.ok) {
-    throw new Error(data.error || `Webpage scan failed (${resp.status}).`);
-  }
+  const data = await parseJsonResponse<Partial<CustomWebsiteScanResponse>>(
+    resp,
+    'Webpage scan failed'
+  );
   return {
     fetchedAt: data.fetchedAt || new Date().toISOString(),
     serverDate: data.serverDate || new Date().toISOString().slice(0, 10),
@@ -280,11 +305,7 @@ export async function fetchIntradayMovers(params: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
-  const data = (await resp.json()) as Partial<IntradayScanResponse> & { error?: string };
-  if (!resp.ok) {
-    throw new Error(data.error || `Intraday movers scan failed (${resp.status}).`);
-  }
-  return data as IntradayScanResponse;
+  return parseJsonResponse<IntradayScanResponse>(resp, 'Intraday movers scan failed');
 }
 
 export async function fetchNear52wHigh(params: {
@@ -301,11 +322,7 @@ export async function fetchNear52wHigh(params: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
-  const data = (await resp.json()) as Partial<High52wScanResponse> & { error?: string };
-  if (!resp.ok) {
-    throw new Error(data.error || `52-week high scan failed (${resp.status}).`);
-  }
-  return data as High52wScanResponse;
+  return parseJsonResponse<High52wScanResponse>(resp, '52-week high scan failed');
 }
 
 export type AssetMoodId = 'us' | 'india' | 'gold' | 'silver' | 'crypto';
@@ -424,11 +441,7 @@ export interface GlobalMarketMoodResponse {
 export async function fetchGlobalMarketMood(force = false): Promise<GlobalMarketMoodResponse> {
   const url = force ? '/api/live/market-mood?force=true' : '/api/live/market-mood';
   const resp = await fetch(url);
-  const data = (await resp.json()) as Partial<GlobalMarketMoodResponse> & { error?: string };
-  if (!resp.ok) {
-    throw new Error(data.error || `Global Market Mood request failed (${resp.status}).`);
-  }
-  return data as GlobalMarketMoodResponse;
+  return parseJsonResponse<GlobalMarketMoodResponse>(resp, 'Global Market Mood request failed');
 }
 
 
